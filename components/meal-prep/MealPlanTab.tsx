@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, Circle, ChevronDown, ChevronUp, Pencil, Plus, Trash2, RotateCcw, Flame, Coins } from 'lucide-react';
-import type { MealDayId, MealDayPlan, MealPrepStep } from '@/lib/types';
+import type { MealDayId, MealDayPlan, MealPrepStep, NutritionMacros } from '@/lib/types';
+import { calcCaloriesFromMacros, sumConsumedMacros, sumDayMacros } from '@/lib/meal-prep-utils';
+import { DayMacroSummary, StepMacroPill } from '@/components/meal-prep/MacroBadges';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +14,23 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+
+type MacroField = keyof NutritionMacros;
+type MacroInput = Record<MacroField, string>;
+type DraftStep = MealPrepStep & { macroInput: MacroInput };
+
+const toMacroInput = (m?: NutritionMacros): MacroInput => ({
+  protein: m ? String(m.protein) : '', carbs: m ? String(m.carbs) : '',
+  fat: m ? String(m.fat) : '', calories: m ? String(m.calories) : '',
+});
+
+const parseMacroInput = (input: MacroInput): NutritionMacros | undefined => {
+  if (!Object.values(input).some((v) => v.trim() !== '')) return undefined;
+  const n = (v: string) => { const x = Number(v.trim()); return Number.isFinite(x) && x > 0 ? Math.round(x * 10) / 10 : 0; };
+  const [protein, carbs, fat] = [n(input.protein), n(input.carbs), n(input.fat)];
+  const calories = input.calories.trim() !== '' ? Math.round(n(input.calories)) : calcCaloriesFromMacros(protein, carbs, fat);
+  return { protein, carbs, fat, calories };
+};
 
 export interface MealPlanTabProps {
   days: MealDayPlan[];
@@ -38,7 +57,7 @@ export function MealPlanTab({
   const [editingDayId, setEditingDayId] = useState<MealDayId | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSummary, setDraftSummary] = useState('');
-  const [draftSteps, setDraftSteps] = useState<MealPrepStep[]>([]);
+  const [draftSteps, setDraftSteps] = useState<DraftStep[]>([]);
 
   const todayPlan = days.find((d) => d.id === todayDayId);
 
@@ -50,22 +69,26 @@ export function MealPlanTab({
     setEditingDayId(day.id);
     setDraftTitle(day.title);
     setDraftSummary(day.menuSummary);
-    setDraftSteps(day.steps.map((s) => ({ ...s })));
+    setDraftSteps(day.steps.map((s) => ({ ...s, macroInput: toMacroInput(s.macros) })));
   };
 
   const handleAddDraftStep = () => {
     const id = `${editingDayId ?? 'day'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setDraftSteps((prev) => [...prev, { id, text: '', cookware: '', done: false }]);
+    setDraftSteps((prev) => [...prev, { id, text: '', cookware: '', done: false, macroInput: toMacroInput() }]);
   };
   const handleChangeDraftStep = (index: number, field: 'text' | 'cookware', value: string) =>
     setDraftSteps((prev) => prev.map((step, i) => (i === index ? { ...step, [field]: value } : step)));
+  const handleChangeDraftMacro = (index: number, field: MacroField, value: string) =>
+    setDraftSteps((prev) =>
+      prev.map((step, i) => (i === index ? { ...step, macroInput: { ...step.macroInput, [field]: value } } : step))
+    );
   const handleRemoveDraftStep = (index: number) =>
     setDraftSteps((prev) => prev.filter((_, i) => i !== index));
 
   const handleSaveEdit = () => {
     if (!editingDayId) return;
     const cleanedSteps: MealPrepStep[] = draftSteps
-      .map((s) => ({ ...s, text: s.text.trim(), cookware: s.cookware?.trim() || undefined }))
+      .map(({ macroInput, ...s }) => ({ ...s, text: s.text.trim(), cookware: s.cookware?.trim() || undefined, macros: parseMacroInput(macroInput) }))
       .filter((s) => s.text.length > 0);
     onUpdateDay(editingDayId, {
       title: draftTitle.trim(),
@@ -112,6 +135,8 @@ export function MealPlanTab({
           const isExpanded = Boolean(expandedIds[day.id]);
           const doneCount = day.steps.filter((s) => s.done).length;
           const isRewardedToday = rewardedDates[day.id] === todayDateStr;
+          const planned = sumDayMacros(day.steps);
+          const consumed = sumConsumedMacros(day.steps);
 
           return (
             <Card
@@ -151,6 +176,11 @@ export function MealPlanTab({
                       )}
                     </div>
                     <CardTitle className="text-base leading-snug">{day.title}</CardTitle>
+                    {planned.calories > 0 && (
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {t('macroProtein')} {Math.round(planned.protein)}{t('macroGramUnit')} · {t('macroCarbs')} {Math.round(planned.carbs)}{t('macroGramUnit')} · {Math.round(planned.calories)} kcal
+                      </p>
+                    )}
                   </div>
                   <span className="mt-1 shrink-0 rounded-full p-1 text-muted-foreground">
                     {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
@@ -165,6 +195,7 @@ export function MealPlanTab({
                       {day.menuSummary}
                     </CardDescription>
                   )}
+                  <DayMacroSummary planned={planned} consumed={consumed} target={day.targetMacros} />
 
                   <div className="space-y-2">
                     {day.steps.map((step) => (
@@ -190,14 +221,16 @@ export function MealPlanTab({
                           <p className={cn('text-sm leading-relaxed', step.done && 'text-muted-foreground line-through opacity-75')}>
                             {step.text}
                           </p>
-                          {step.cookware && (
-                            <Badge
-                              variant="outline"
-                              className="gap-1 border-amber-300 bg-amber-50 text-[11px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                            >
-                              <Flame className="h-3 w-3" />
-                              {step.cookware}
-                            </Badge>
+                          {(step.cookware || step.macros) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {step.cookware && (
+                                <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-[11px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                  <Flame className="h-3 w-3" />
+                                  {step.cookware}
+                                </Badge>
+                              )}
+                              {step.macros && <StepMacroPill macros={step.macros} />}
+                            </div>
                           )}
                         </div>
                       </button>
@@ -268,6 +301,19 @@ export function MealPlanTab({
                       onChange={(e) => handleChangeDraftStep(idx, 'cookware', e.target.value)}
                       className="h-8 text-xs"
                     />
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {([
+                        ['protein', `${t('macroProtein')}(${t('macroGramUnit')})`],
+                        ['carbs', `${t('macroCarbs')}(${t('macroGramUnit')})`],
+                        ['fat', `${t('macroFat')}(${t('macroGramUnit')})`],
+                        ['calories', `${t('macroCalories')}(kcal)`],
+                      ] as const).map(([field, label]) => (
+                        <label key={field} className="space-y-0.5">
+                          <span className="block text-[10px] text-muted-foreground">{label}</span>
+                          <Input type="number" min={0} step="any" placeholder="0" value={step.macroInput[field]} onChange={(e) => handleChangeDraftMacro(idx, field, e.target.value)} className="h-7 px-2 text-xs tabular-nums" />
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

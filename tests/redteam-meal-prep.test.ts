@@ -11,6 +11,8 @@ const { getDefaultMealPrepData } = loadTsModule(
   '../lib/meal-prep-defaults.ts'
 ) as typeof MealPrepDefaultsModule;
 const {
+  backfillDefaultMacros,
+  calcCaloriesFromMacros,
   canClaimDayReward,
   canClaimShoppingReward,
   getCurrentWeekKey,
@@ -18,6 +20,8 @@ const {
   getTodayMealDayId,
   getWeeklyShoppingProgress,
   resetShoppingWeeklyRound,
+  sumConsumedMacros,
+  sumDayMacros,
 } = loadTsModule('../lib/meal-prep-utils.ts') as typeof MealPrepUtilsModule;
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
@@ -92,5 +96,46 @@ describe('Red-Team QA: meal-prep boundary & exception paths', () => {
       const missing = [...expectedMealPrepKeys].filter((k) => !actualKeys.has(k));
       assert.deepEqual(missing, [], `${file} missing MealPrep keys`);
     }
+  });
+
+  it('keeps macro sums safe on empty/partial steps and rounds fractional calories', () => {
+    assert.deepEqual(sumDayMacros([]), { protein: 0, carbs: 0, fat: 0, calories: 0 });
+    assert.deepEqual(sumConsumedMacros([]), { protein: 0, carbs: 0, fat: 0, calories: 0 });
+    assert.equal(calcCaloriesFromMacros(0.1, 0.1, 0.1), 2);
+    assert.deepEqual(
+      sumConsumedMacros([
+        { id: 'a', text: 'unchecked', done: false, macros: { protein: 30, carbs: 40, fat: 10, calories: 370 } },
+        { id: 'b', text: 'checked-no-macro', done: true },
+      ]),
+      { protein: 0, carbs: 0, fat: 0, calories: 0 }
+    );
+  });
+
+  it('backfillDefaultMacros handles unknown day/step IDs and empty arrays without mutation', () => {
+    const defaults = getDefaultMealPrepData();
+    assert.deepEqual(backfillDefaultMacros([], defaults.days), []);
+
+    const customDay = {
+      id: 'tue' as const,
+      label: '周二',
+      weekdayNumbers: [2],
+      title: '自定义',
+      menuSummary: '自定义菜单',
+      steps: [{ id: 'custom-step-999', text: '自建步骤', done: true }],
+    };
+    const unknownDay = {
+      id: 'mon-extra' as unknown as 'tue',
+      label: '周一',
+      weekdayNumbers: [1],
+      title: '额外天',
+      menuSummary: '',
+      steps: [{ id: 'wed-1', text: '跨天同ID不回填', done: false }],
+    };
+
+    const result = backfillDefaultMacros([customDay, unknownDay], defaults.days);
+    assert.equal(result[0].steps[0].macros, undefined);
+    assert.deepEqual(result[0].targetMacros, defaults.days.find((d) => d.id === 'tue')?.targetMacros);
+    assert.equal(result[1].targetMacros, undefined);
+    assert.equal(result[1].steps[0].macros, undefined);
   });
 });

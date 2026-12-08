@@ -3,6 +3,8 @@ import type {
   MealDayId,
   MealDayPlan,
   MealPrepData,
+  MealPrepStep,
+  NutritionMacros,
   ShoppingItem,
 } from '@/lib/types';
 
@@ -110,4 +112,72 @@ export function getWeeklyShoppingProgress(items: ShoppingItem[]): {
   const checked = weeklyItems.filter((item) => item.checked).length;
   const percent = total === 0 ? 0 : Math.round((checked / total) * 100);
   return { checked, total, percent };
+}
+
+export function calcCaloriesFromMacros(
+  protein: number,
+  carbs: number,
+  fat: number
+): number {
+  return Math.round(protein * 4 + carbs * 4 + fat * 9);
+}
+
+function sumMacrosList(steps: MealPrepStep[]): NutritionMacros {
+  let protein = 0;
+  let carbs = 0;
+  let fat = 0;
+  let calories = 0;
+
+  for (const step of steps) {
+    if (!step.macros) continue;
+    protein += step.macros.protein;
+    carbs += step.macros.carbs;
+    fat += step.macros.fat;
+    calories += step.macros.calories;
+  }
+
+  return {
+    protein: Math.round(protein),
+    carbs: Math.round(carbs),
+    fat: Math.round(fat),
+    calories: Math.round(calories),
+  };
+}
+
+export function sumDayMacros(steps: MealPrepStep[]): NutritionMacros {
+  return sumMacrosList(steps);
+}
+
+export function sumConsumedMacros(steps: MealPrepStep[]): NutritionMacros {
+  return sumMacrosList(steps.filter((step) => step.done));
+}
+
+export function backfillDefaultMacros(
+  days: MealDayPlan[],
+  defaultDays: MealDayPlan[]
+): MealDayPlan[] {
+  const defaultDayMap = new Map(defaultDays.map((day) => [day.id, day]));
+
+  return days.map((day) => {
+    const defaultDay = defaultDayMap.get(day.id);
+    if (!defaultDay) return day;
+
+    const defaultStepMap = new Map(
+      defaultDay.steps.map((step) => [step.id, step])
+    );
+
+    const steps = day.steps.map((step) => {
+      if (step.macros) return step;
+      const defaultMacros = defaultStepMap.get(step.id)?.macros;
+      return defaultMacros ? { ...step, macros: { ...defaultMacros } } : step;
+    });
+
+    const targetMacros =
+      day.targetMacros ??
+      (defaultDay.targetMacros ? { ...defaultDay.targetMacros } : undefined);
+
+    return targetMacros
+      ? { ...day, targetMacros, steps }
+      : { ...day, steps };
+  });
 }

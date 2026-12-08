@@ -240,11 +240,19 @@ export interface ShoppingItem {
   note?: string;
 }
 
+export interface NutritionMacros {
+  protein: number;  // 蛋白质 (g)
+  carbs: number;    // 碳水化合物 (g)
+  fat: number;      // 脂肪 (g)
+  calories: number; // 热量 (kcal)
+}
+
 export interface MealPrepStep {
   id: string;
   text: string;
   cookware?: string;
   done: boolean;
+  macros?: NutritionMacros;
 }
 
 export interface MealDayPlan {
@@ -253,6 +261,7 @@ export interface MealDayPlan {
   weekdayNumbers: number[]; // Luxon weekday: 1=Mon..7=Sun
   title: string;
   menuSummary: string;
+  targetMacros?: NutritionMacros;
   steps: MealPrepStep[];
 }
 

@@ -26,6 +26,7 @@ import {
   MealPrepData
 } from '@/lib/types'
 import { getDefaultMealPrepData } from '@/lib/meal-prep-defaults'
+import { backfillDefaultMacros } from '@/lib/meal-prep-utils'
 import { d2t, getNow, uuid } from '@/lib/utils';
 import { verifyPassword } from "@/lib/server-helpers";
 import { saltAndHashPassword } from "@/lib/server-helpers";
@@ -675,11 +676,12 @@ export async function loadMealPrepData(): Promise<MealPrepData> {
   if (!user) return defaults;
 
   const data = await loadData<Partial<MealPrepData>>('meal-prep');
+  const loadedDays = Array.isArray(data.days) ? data.days : defaults.days;
   return {
     ...defaults,
     ...data,
     shoppingItems: Array.isArray(data.shoppingItems) ? data.shoppingItems : defaults.shoppingItems,
-    days: Array.isArray(data.days) ? data.days : defaults.days,
+    days: backfillDefaultMacros(loadedDays, defaults.days),
     rewardedDates: data.rewardedDates ?? defaults.rewardedDates,
     emergencyPlan: data.emergencyPlan ?? defaults.emergencyPlan,
   };

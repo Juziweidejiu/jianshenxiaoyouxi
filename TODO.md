@@ -30,6 +30,7 @@
 - [ ] （Out of Scope）`app/debug/*` 调试页、`ChangelogModal`、底层 API 原始报错国际化
 
 ## 已归档（最近完成）
+- [x] `FEEL-001` 周备菜食谱碳蛋脂与热量克重量化（按顿标注、按日实时统计、可编辑与老数据无损回填）
 - [x] `FEAT-002` 周备菜/采购清单与金币联动（Wave 1–3 共 8 切片 `SLICE-MP-01`..`08` + `FIX-003`/`FIX-004`/`FIX-005`，独立 `role-qa` 复测 **PASS**）
 - [x] `FEAT-001` HabitTrove 全面汉化 + 档位 B 图形化重复规则构建器（Wave 1–3 共 11 切片 + `FIX-001`，独立 `role-qa` 验收 **PASS**）
 - [x] `CHORE-001` 初始化 Engineering Harness（Full 完整档 + `scripts/check-scope.mjs`）

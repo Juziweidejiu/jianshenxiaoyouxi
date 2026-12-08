@@ -64,4 +64,4 @@
 - 心愿单模块：`WishlistManager.tsx`、`WishlistItem.tsx`、`AddEditWishlistItemModal.tsx`
 - 导航与用户：`Dashboard.tsx`、`Layout.tsx`、`Header.tsx`、`HeaderActions.tsx`、`Navigation.tsx`、`DesktopNavDisplay.tsx`、`MobileNavDisplay.tsx`、`Profile.tsx`、`UserForm.tsx`、`NotificationBell.tsx`、`NotificationDropdown.tsx`
 - 扩展功能：`PomodoroTimer.tsx`、`DrawingCanvas.tsx`、`DrawingModal.tsx`、`DrawingDisplay.tsx`
-- 备菜模块：`components/MealPrepManager.tsx`、`components/meal-prep/ShoppingListTab.tsx`、`components/meal-prep/MealPlanTab.tsx`、`components/meal-prep/EmergencyTab.tsx`（备菜页面薄外壳与 3 个子 Tab 组件）
+- 备菜模块：`components/MealPrepManager.tsx`、`components/meal-prep/ShoppingListTab.tsx`、`components/meal-prep/MealPlanTab.tsx`、`components/meal-prep/EmergencyTab.tsx`、`components/meal-prep/MacroBadges.tsx`（备菜页面薄外壳、3 个子 Tab 组件与营养克重展示组件 `StepMacroPill` / `DayMacroSummary`）

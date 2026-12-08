@@ -610,6 +610,15 @@
     "minutesUnit": "分钟",
     "emptyShopping": "当前筛选下还没有商品，点击右上角添加。",
     "saving": "保存中...",
-    "loginRequired": "请先登录后再同步保存备菜清单。"
+    "loginRequired": "请先登录后再同步保存备菜清单。",
+    "macroProtein": "蛋白质",
+    "macroCarbs": "碳水",
+    "macroFat": "脂肪",
+    "macroCalories": "热量",
+    "macroDayPlan": "本日计划",
+    "macroConsumed": "已打卡摄入",
+    "macroTarget": "目标",
+    "macroStepHint": "营养量化（选填，留空不计入）",
+    "macroGramUnit": "g"
   }
 }

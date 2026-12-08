@@ -609,6 +609,15 @@
     "minutesUnit": "min",
     "emptyShopping": "No items in this filter yet.",
     "saving": "Saving...",
-    "loginRequired": "Please sign in to save meal prep changes."
+    "loginRequired": "Please sign in to save meal prep changes.",
+    "macroProtein": "Protein",
+    "macroCarbs": "Carbs",
+    "macroFat": "Fat",
+    "macroCalories": "Calories",
+    "macroDayPlan": "Day Plan",
+    "macroConsumed": "Logged",
+    "macroTarget": "Target",
+    "macroStepHint": "Macros (optional)",
+    "macroGramUnit": "g"
   }
 }
