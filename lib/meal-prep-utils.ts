@@ -167,9 +167,25 @@ export function backfillDefaultMacros(
     );
 
     const steps = day.steps.map((step) => {
-      if (step.macros) return step;
-      const defaultMacros = defaultStepMap.get(step.id)?.macros;
-      return defaultMacros ? { ...step, macros: { ...defaultMacros } } : step;
+      const defaultStep = defaultStepMap.get(step.id);
+      if (!defaultStep) return step;
+
+      const needsMacros = !step.macros && Boolean(defaultStep.macros);
+      const needsIngredients =
+        (!step.ingredients || step.ingredients.length === 0) &&
+        Boolean(defaultStep.ingredients && defaultStep.ingredients.length > 0);
+
+      if (!needsMacros && !needsIngredients) return step;
+
+      return {
+        ...step,
+        ...(needsMacros && defaultStep.macros
+          ? { macros: { ...defaultStep.macros } }
+          : {}),
+        ...(needsIngredients && defaultStep.ingredients
+          ? { ingredients: [...defaultStep.ingredients] }
+          : {}),
+      };
     });
 
     const targetMacros =

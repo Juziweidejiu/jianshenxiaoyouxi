@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { CheckCircle2, Circle, ChevronDown, ChevronUp, Pencil, Plus, Trash2, RotateCcw, Flame, Coins } from 'lucide-react';
 import type { MealDayId, MealDayPlan, MealPrepStep, NutritionMacros } from '@/lib/types';
 import { calcCaloriesFromMacros, sumConsumedMacros, sumDayMacros } from '@/lib/meal-prep-utils';
-import { DayMacroSummary, StepMacroPill } from '@/components/meal-prep/MacroBadges';
+import { DayMacroSummary, StepIngredientsList, StepMacroPill } from '@/components/meal-prep/MacroBadges';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 type MacroField = keyof NutritionMacros;
 type MacroInput = Record<MacroField, string>;
-type DraftStep = MealPrepStep & { macroInput: MacroInput };
+type DraftStep = MealPrepStep & { macroInput: MacroInput; ingredientsInput: string };
 
 const toMacroInput = (m?: NutritionMacros): MacroInput => ({
   protein: m ? String(m.protein) : '', carbs: m ? String(m.carbs) : '',
@@ -69,14 +69,18 @@ export function MealPlanTab({
     setEditingDayId(day.id);
     setDraftTitle(day.title);
     setDraftSummary(day.menuSummary);
-    setDraftSteps(day.steps.map((s) => ({ ...s, macroInput: toMacroInput(s.macros) })));
+    setDraftSteps(day.steps.map((s) => ({
+      ...s,
+      macroInput: toMacroInput(s.macros),
+      ingredientsInput: s.ingredients?.join('\n') ?? '',
+    })));
   };
 
   const handleAddDraftStep = () => {
     const id = `${editingDayId ?? 'day'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setDraftSteps((prev) => [...prev, { id, text: '', cookware: '', done: false, macroInput: toMacroInput() }]);
+    setDraftSteps((prev) => [...prev, { id, text: '', cookware: '', done: false, macroInput: toMacroInput(), ingredientsInput: '' }]);
   };
-  const handleChangeDraftStep = (index: number, field: 'text' | 'cookware', value: string) =>
+  const handleChangeDraftStep = (index: number, field: 'text' | 'cookware' | 'ingredientsInput', value: string) =>
     setDraftSteps((prev) => prev.map((step, i) => (i === index ? { ...step, [field]: value } : step)));
   const handleChangeDraftMacro = (index: number, field: MacroField, value: string) =>
     setDraftSteps((prev) =>
@@ -88,7 +92,16 @@ export function MealPlanTab({
   const handleSaveEdit = () => {
     if (!editingDayId) return;
     const cleanedSteps: MealPrepStep[] = draftSteps
-      .map(({ macroInput, ...s }) => ({ ...s, text: s.text.trim(), cookware: s.cookware?.trim() || undefined, macros: parseMacroInput(macroInput) }))
+      .map(({ macroInput, ingredientsInput, ...s }) => {
+        const ingredients = ingredientsInput.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+        return {
+          ...s,
+          text: s.text.trim(),
+          cookware: s.cookware?.trim() || undefined,
+          macros: parseMacroInput(macroInput),
+          ingredients: ingredients.length > 0 ? ingredients : undefined,
+        };
+      })
       .filter((s) => s.text.length > 0);
     onUpdateDay(editingDayId, {
       title: draftTitle.trim(),
@@ -221,6 +234,7 @@ export function MealPlanTab({
                           <p className={cn('text-sm leading-relaxed', step.done && 'text-muted-foreground line-through opacity-75')}>
                             {step.text}
                           </p>
+                          <StepIngredientsList ingredients={step.ingredients} />
                           {(step.cookware || step.macros) && (
                             <div className="flex flex-wrap items-center gap-1.5">
                               {step.cookware && (
@@ -301,6 +315,16 @@ export function MealPlanTab({
                       onChange={(e) => handleChangeDraftStep(idx, 'cookware', e.target.value)}
                       className="h-8 text-xs"
                     />
+                    <label className="block space-y-1">
+                      <span className="block text-[10px] font-medium text-muted-foreground">{t('stepIngredientsLabel')}</span>
+                      <Textarea
+                        rows={2}
+                        placeholder={t('stepIngredientsPlaceholder')}
+                        value={step.ingredientsInput}
+                        onChange={(e) => handleChangeDraftStep(idx, 'ingredientsInput', e.target.value)}
+                        className="text-xs"
+                      />
+                    </label>
                     <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                       {([
                         ['protein', `${t('macroProtein')}(${t('macroGramUnit')})`],

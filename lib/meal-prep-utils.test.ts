@@ -248,4 +248,66 @@ describe('meal-prep defaults & utils', () => {
     assert.equal(wed2?.done, true);
     assert.deepEqual(wed2?.macros, wed2Default?.macros);
   });
+
+  it('provides non-empty ingredients for every wed/thu/fri meal step with macros', () => {
+    const data = getDefaultMealPrepData();
+    for (const dayId of ['wed', 'thu', 'fri'] as const) {
+      const day = data.days.find((d) => d.id === dayId);
+      assert.ok(day, `missing default day: ${dayId}`);
+      const mealSteps = day.steps.filter((s) => Boolean(s.macros));
+      assert.ok(mealSteps.length > 0, `no meal steps with macros on ${dayId}`);
+      for (const step of mealSteps) {
+        assert.ok(
+          Array.isArray(step.ingredients) && step.ingredients.length > 0,
+          `${dayId}:${step.id} missing non-empty ingredients`
+        );
+      }
+    }
+  });
+
+  it('backfills missing or empty ingredients without overwriting custom user ingredients', () => {
+    const defaults = getDefaultMealPrepData();
+    const wedDefault = defaults.days.find((d) => d.id === 'wed');
+    assert.ok(wedDefault);
+
+    const legacyDays = defaults.days.map((day) => {
+      if (day.id !== 'wed') return day;
+      return {
+        ...day,
+        steps: day.steps.map((step) => {
+          if (step.id === 'wed-1') {
+            return {
+              ...step,
+              ingredients: ['自定义黑咖啡 200ml', '全麦吐司 1片(35g)'],
+            };
+          }
+          if (step.id === 'wed-2') {
+            const { ingredients: _omitIngredients, ...stepWithoutIngredients } = step;
+            return stepWithoutIngredients;
+          }
+          if (step.id === 'wed-4') {
+            return {
+              ...step,
+              ingredients: [],
+            };
+          }
+          return step;
+        }),
+      };
+    });
+
+    const backfilled = backfillDefaultMacros(legacyDays, defaults.days);
+    const wedResult = backfilled.find((d) => d.id === 'wed');
+    assert.ok(wedResult);
+
+    const wed1 = wedResult.steps.find((s) => s.id === 'wed-1');
+    const wed2 = wedResult.steps.find((s) => s.id === 'wed-2');
+    const wed4 = wedResult.steps.find((s) => s.id === 'wed-4');
+    const wed2Default = wedDefault.steps.find((s) => s.id === 'wed-2');
+    const wed4Default = wedDefault.steps.find((s) => s.id === 'wed-4');
+
+    assert.deepEqual(wed1?.ingredients, ['自定义黑咖啡 200ml', '全麦吐司 1片(35g)']);
+    assert.deepEqual(wed2?.ingredients, wed2Default?.ingredients);
+    assert.deepEqual(wed4?.ingredients, wed4Default?.ingredients);
+  });
 });

@@ -253,6 +253,7 @@ export interface MealPrepStep {
   cookware?: string;
   done: boolean;
   macros?: NutritionMacros;
+  ingredients?: string[];
 }
 
 export interface MealDayPlan {

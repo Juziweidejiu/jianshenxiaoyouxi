@@ -619,6 +619,8 @@
     "macroConsumed": "已打卡摄入",
     "macroTarget": "目标",
     "macroStepHint": "营养量化（选填，留空不计入）",
-    "macroGramUnit": "g"
+    "macroGramUnit": "g",
+    "stepIngredientsLabel": "原材料用量",
+    "stepIngredientsPlaceholder": "每行一项，如：\n去骨鸡腿丁 300g(两份生重)\n大米+杂粮 180g(两份生重)"
   }
 }

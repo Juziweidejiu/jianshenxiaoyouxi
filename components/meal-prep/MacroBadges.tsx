@@ -2,7 +2,33 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
+import { Scale } from 'lucide-react';
 import type { NutritionMacros } from '@/lib/types';
+
+export function StepIngredientsList({ ingredients }: { ingredients?: string[] }) {
+  const t = useTranslations('MealPrep');
+
+  if (!ingredients || ingredients.length === 0) return null;
+
+  return (
+    <div className="space-y-1 rounded-md border border-border/50 bg-muted/40 px-2.5 py-1.5 dark:bg-muted/25">
+      <div className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+        <Scale className="h-3 w-3 shrink-0" />
+        <span>{t('stepIngredientsLabel')}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {ingredients.map((item, idx) => (
+          <span
+            key={`${item}-${idx}`}
+            className="rounded border border-border/60 bg-background/85 px-1.5 py-0.5 text-xs leading-snug text-foreground/90 dark:bg-background/40"
+          >
+            {item}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function StepMacroPill({ macros }: { macros: NutritionMacros }) {
   const t = useTranslations('MealPrep');
