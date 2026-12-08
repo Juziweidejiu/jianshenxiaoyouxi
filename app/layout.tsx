@@ -29,7 +29,7 @@ const activeFont = dmSans
 
 export const metadata = {
   title: 'HabitTrove',
-  description: 'Track your habits and get rewarded',
+  description: '通过完成习惯赚取金币、兑换心愿奖励的游戏化习惯追踪应用',
 }
 
 export const dynamic = 'force-dynamic' // needed to prevent nextjs from caching the load... functions in Layout component
@@ -74,19 +74,19 @@ export default async function RootLayout({
             `,
           }}
         />
-        <JotaiProvider>
-          <Suspense fallback={<LoadingSpinner />}>
-            <JotaiHydrate
-              initialValues={{
-                settings: initialSettings,
-                habits: initialHabits,
-                coins: initialCoins,
-                wishlist: initialWishlist,
-                users: initialUsers,
-                serverSettings: initialServerSettings,
-              }}
-            >
-              <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <JotaiProvider>
+            <Suspense fallback={<LoadingSpinner />}>
+              <JotaiHydrate
+                initialValues={{
+                  settings: initialSettings,
+                  habits: initialHabits,
+                  coins: initialCoins,
+                  wishlist: initialWishlist,
+                  users: initialUsers,
+                  serverSettings: initialServerSettings,
+                }}
+              >
                 <ThemeProvider
                   attribute="class"
                   defaultTheme="system"
@@ -99,11 +99,11 @@ export default async function RootLayout({
                     </Layout>
                   </SessionProvider>
                 </ThemeProvider>
-              </NextIntlClientProvider>
-            </JotaiHydrate>
-          </Suspense>
-        </JotaiProvider>
-        <Toaster />
+              </JotaiHydrate>
+            </Suspense>
+          </JotaiProvider>
+          <Toaster />
+        </NextIntlClientProvider>
       </body>
     </html>
   )

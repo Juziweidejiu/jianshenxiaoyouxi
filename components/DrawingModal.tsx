@@ -19,9 +19,10 @@ export default function DrawingModal({
   onClose, 
   onSave, 
   initialDrawing,
-  title = 'Drawing'
+  title
 }: DrawingModalProps) {
   const t = useTranslations('DrawingModal')
+  const tCommon = useTranslations('Common')
   const [currentDrawing, setCurrentDrawing] = useState<string>(initialDrawing || '')
 
   const handleSave = (drawingData: string) => {
@@ -51,7 +52,7 @@ export default function DrawingModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold">{title ?? tCommon('drawing')}</h2>
           <Button
             variant="ghost"
             size="icon"

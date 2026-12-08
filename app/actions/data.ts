@@ -22,8 +22,10 @@ import {
   getDefaultHabitsData,
   getDefaultCoinsData,
   Permission,
-  ServerSettings
+  ServerSettings,
+  MealPrepData
 } from '@/lib/types'
+import { getDefaultMealPrepData } from '@/lib/meal-prep-defaults'
 import { d2t, getNow, uuid } from '@/lib/utils';
 import { verifyPassword } from "@/lib/server-helpers";
 import { saltAndHashPassword } from "@/lib/server-helpers";
@@ -665,4 +667,29 @@ export async function checkDataFreshness(clientToken: string): Promise<{ isFresh
     // or handle error reporting differently.
     return { isFresh: false };
   }
+}
+
+export async function loadMealPrepData(): Promise<MealPrepData> {
+  const defaults = getDefaultMealPrepData();
+  const user = await getCurrentUser();
+  if (!user) return defaults;
+
+  const data = await loadData<Partial<MealPrepData>>('meal-prep');
+  return {
+    ...defaults,
+    ...data,
+    shoppingItems: Array.isArray(data.shoppingItems) ? data.shoppingItems : defaults.shoppingItems,
+    days: Array.isArray(data.days) ? data.days : defaults.days,
+    rewardedDates: data.rewardedDates ?? defaults.rewardedDates,
+    emergencyPlan: data.emergencyPlan ?? defaults.emergencyPlan,
+  };
+}
+
+export async function saveMealPrepData(data: MealPrepData): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) throw new Error('User not authenticated');
+
+  await ensureDataDir();
+  const filePath = path.join(process.cwd(), 'data', 'meal-prep.json');
+  await fs.writeFile(filePath, JSON.stringify(data, null, 2));
 }

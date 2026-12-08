@@ -53,6 +53,7 @@ function handlePermissionCheck(
 export function useHabits() {
   const t = useTranslations('useHabits');
   const tCommon = useTranslations('Common');
+  const tTransactions = useTranslations('Transactions');
   const [usersData] = useAtom(usersAtom)
   const [currentUser] = useAtom(currentUserAtom)
   const [habitsData, setHabitsData] = useAtom(habitsAtom)
@@ -102,7 +103,7 @@ export function useHabits() {
     if (isTargetReached) {
       const updatedCoins = await addCoins({
         amount: habit.coinReward,
-        description: `Completed: ${habit.name}`,
+        description: tTransactions('completedHabit', { name: habit.name }),
         type: habit.isTask ? 'TASK_COMPLETION' : 'HABIT_COMPLETION',
         relatedItemId: habit.id,
       })
@@ -166,7 +167,7 @@ export function useHabits() {
       if (todayCompletions.length === target) {
         const updatedCoins = await removeCoins({
           amount: habit.coinReward,
-          description: `Undid completion: ${habit.name}`,
+          description: tTransactions('undidHabit', { name: habit.name }),
           type: habit.isTask ? 'TASK_UNDO' : 'HABIT_UNDO',
           relatedItemId: habit.id,
         })
@@ -272,7 +273,9 @@ export function useHabits() {
     if (isTargetReached) {
       const updatedCoins = await addCoins({
         amount: habit.coinReward,
-        description: `Completed: ${habit.name} on ${d2s({ dateTime: date, timezone, format: 'yyyy-MM-dd' })}`,
+        description: tTransactions('completedHabit', {
+          name: `${habit.name} (${d2s({ dateTime: date, timezone, format: 'yyyy-MM-dd' })})`,
+        }),
         type: habit.isTask ? 'TASK_COMPLETION' : 'HABIT_COMPLETION',
         relatedItemId: habit.id,
       })

@@ -1,34 +1,35 @@
 'use client'
 
 import React, { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Coins } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 
-const subtexts = [
-  "Unearthing your treasures",
-  "Polishing your gems",
-  "Mining for good habits",
-  "Stumbling upon brilliance",
-  "Discovering your potential",
-  "Crafting your success story",
-  "Forging new paths",
-  "Summoning success",
-  "Brewing brilliance",
-  "Charging up your awesome",
-  "Assembling achievements",
-  "Leveling up your day",
-  "Questing for quality",
-  "Unlocking awesomeness",
-  "Plotting your progress",
-];
+const SUBTEXT_KEYS = [
+  'message1',
+  'message2',
+  'message3',
+  'message4',
+  'message5',
+  'message6',
+  'message7',
+  'message8',
+  'message9',
+  'message10',
+  'message11',
+  'message12',
+  'message13',
+  'message14',
+] as const;
 
 const LoadingSpinner: React.FC = () => {
-  const [currentSubtext, setCurrentSubtext] = useState<string>('Loading your data');
+  const t = useTranslations('LoadingSpinner');
+  const [subtextKey, setSubtextKey] = useState<(typeof SUBTEXT_KEYS)[number]>('message1');
   const [animatedDots, setAnimatedDots] = useState<string>('');
 
   useEffect(() => {
-    const randomIndex = Math.floor(Math.random() * subtexts.length);
-    setCurrentSubtext(subtexts[randomIndex]);
+    const randomIndex = Math.floor(Math.random() * SUBTEXT_KEYS.length);
+    setSubtextKey(SUBTEXT_KEYS[randomIndex]);
 
     const dotAnimationInterval = setInterval(() => {
       setAnimatedDots(prevDots => {
@@ -41,6 +42,8 @@ const LoadingSpinner: React.FC = () => {
 
     return () => clearInterval(dotAnimationInterval);
   }, []);
+
+  const currentSubtext = t(subtextKey);
 
 
   return (

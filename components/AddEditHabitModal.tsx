@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { RRule } from 'rrule'
 import { useAtom } from 'jotai'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { settingsAtom, usersAtom, currentUserAtom } from '@/lib/atoms'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,108 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Zap, Brush } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Habit } from '@/lib/types'
+import { Habit, ParsedFrequencyResult } from '@/lib/types'
 import EmojiPickerButton from './EmojiPickerButton'
 import ModalOverlay from './ModalOverlay' // Import the new component
 import DrawingModal from './DrawingModal'
 import DrawingDisplay from './DrawingDisplay'
-import { convertHumanReadableFrequencyToMachineReadable, convertMachineReadableFrequencyToHumanReadable, d2t, serializeRRule } from '@/lib/utils'
-import { INITIAL_DUE, INITIAL_RECURRENCE_RULE, QUICK_DATES, MAX_COIN_LIMIT } from '@/lib/constants'
+import { RecurrenceBuilder } from './RecurrenceBuilder'
+import { convertHumanReadableFrequencyToMachineReadable, d2t, getNow, getUnsupportedRRuleReason, serializeRRule, t2d } from '@/lib/utils'
+import { DUE_MAP, INITIAL_DUE, INITIAL_RECURRENCE_RULE, QUICK_DUE_OPTIONS, MAX_COIN_LIMIT } from '@/lib/constants'
+import { getLuxonLocale, mapFrequencyErrorKey } from '@/lib/i18n/locale-format'
+import { normalizeLocalizedRecurrenceInput, parseLocalizedDueDate } from '@/lib/i18n/recurrence-model'
 import { DateTime } from 'luxon'
+
+function parseAndValidateRecurringRule(
+  rawInput: string,
+  timezone: string,
+  locale: string
+): ParsedFrequencyResult {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return { result: null, message: 'Recurrence rule cannot be empty' };
+  }
+
+  const normalized = normalizeLocalizedRecurrenceInput(trimmed, locale);
+  if (/(?:^|\n)(?:RRULE:)?FREQ=/i.test(normalized)) {
+    let rrule: RRule | null = null;
+    try {
+      rrule = RRule.fromString(normalized);
+      if (rrule.origOptions.freq == null) {
+        rrule = null;
+      }
+    } catch {
+      rrule = null;
+    }
+    if (!rrule) {
+      return { result: null, message: 'Invalid recurrence rule.' };
+    }
+    const unsupportedReason = getUnsupportedRRuleReason(rrule);
+    if (unsupportedReason) {
+      return { result: rrule, message: unsupportedReason };
+    }
+    const opts = rrule.origOptions;
+    if (opts.count != null && (!Number.isInteger(opts.count) || opts.count < 1)) {
+      return { result: null, message: 'Count must be at least 1' };
+    }
+    if (opts.freq === RRule.WEEKLY && (!opts.byweekday || (Array.isArray(opts.byweekday) && opts.byweekday.length === 0))) {
+      return { result: null, message: 'Please specify day(s) of the week (e.g., "every week on Mon, Wed").' };
+    }
+    if (
+      opts.freq === RRule.MONTHLY &&
+      (!opts.bymonthday || (Array.isArray(opts.bymonthday) && opts.bymonthday.length === 0)) &&
+      (!opts.bysetpos || (Array.isArray(opts.bysetpos) && opts.bysetpos.length === 0)) &&
+      (!opts.byweekday || (Array.isArray(opts.byweekday) && opts.byweekday.length === 0))
+    ) {
+      return { result: null, message: 'Please specify day of the month (e.g., "every month on the 15th") or position (e.g., "every month on the last Friday").' };
+    }
+    return { result: rrule, message: null };
+  }
+
+  return convertHumanReadableFrequencyToMachineReadable({
+    text: normalized,
+    timezone,
+    isRecurring: true,
+  });
+}
+
+function parseTaskDueInput(
+  rawInput: string,
+  timezone: string,
+  locale: string
+): ParsedFrequencyResult {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return { result: null, message: 'Due date is required' };
+  }
+
+  const expanded = DUE_MAP[trimmed] ?? trimmed;
+  const now = getNow({ timezone });
+  const refDate = new Date(now.year, now.month - 1, now.day, now.hour, now.minute, now.second);
+  const parsedDate = parseLocalizedDueDate(expanded, locale, refDate);
+  if (parsedDate && !Number.isNaN(parsedDate.getTime())) {
+    const dt = DateTime.fromObject(
+      {
+        year: parsedDate.getFullYear(),
+        month: parsedDate.getMonth() + 1,
+        day: parsedDate.getDate(),
+        hour: parsedDate.getHours(),
+        minute: parsedDate.getMinutes(),
+        second: parsedDate.getSeconds(),
+      },
+      { zone: timezone }
+    );
+    if (dt.isValid) {
+      return { result: dt, message: null };
+    }
+  }
+
+  return convertHumanReadableFrequencyToMachineReadable({
+    text: expanded,
+    timezone,
+    isRecurring: false,
+  });
+}
 
 
 interface AddEditHabitModalProps {
@@ -32,27 +126,40 @@ interface AddEditHabitModalProps {
 
 export default function AddEditHabitModal({ onClose, onSave, habit, isTask }: AddEditHabitModalProps) {
   const t = useTranslations('AddEditHabitModal');
+  const tFreq = useTranslations('Frequency');
+  const locale = useLocale();
   const [settings] = useAtom(settingsAtom)
   const [name, setName] = useState(habit?.name || '')
   const [description, setDescription] = useState(habit?.description || '')
   const [coinReward, setCoinReward] = useState(habit?.coinReward || 1)
   const [targetCompletions, setTargetCompletions] = useState(habit?.targetCompletions || 1)
   const isRecurRule = !isTask
-  // Initialize ruleText with the actual frequency string or default, not the display text
-  const initialRuleText = habit?.frequency ? convertMachineReadableFrequencyToHumanReadable({
-    frequency: habit.frequency,
-    isRecurRule,
-    timezone: settings.system.timezone
-  }) : (isRecurRule ? INITIAL_RECURRENCE_RULE : INITIAL_DUE);
+  const initialRuleText = useMemo(() => {
+    if (!habit?.frequency) {
+      return isRecurRule ? INITIAL_RECURRENCE_RULE : INITIAL_DUE;
+    }
+    if (isRecurRule) {
+      return habit.frequency;
+    }
+    const parsedTaskDate = t2d({ timestamp: habit.frequency, timezone: settings.system.timezone });
+    return parsedTaskDate.isValid ? (parsedTaskDate.toISODate() || INITIAL_DUE) : INITIAL_DUE;
+  }, [habit?.frequency, isRecurRule, settings.system.timezone]);
   const [ruleText, setRuleText] = useState<string>(initialRuleText)
   const [currentUser] = useAtom(currentUserAtom)
   const [isQuickDatesOpen, setIsQuickDatesOpen] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null); // State for validation message
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>((habit?.userIds || []).filter(id => id !== currentUser?.id))
   const [usersData] = useAtom(usersAtom)
   const users = usersData.users
   const [drawing, setDrawing] = useState<string>(habit?.drawing || '')
   const [isDrawingModalOpen, setIsDrawingModalOpen] = useState(false)
+
+  const parsedFrequency = useMemo<ParsedFrequencyResult>(() => {
+    return isRecurRule
+      ? parseAndValidateRecurringRule(ruleText, settings.system.timezone, locale)
+      : parseTaskDueInput(ruleText, settings.system.timezone, locale);
+  }, [isRecurRule, locale, ruleText, settings.system.timezone]);
+
+  const errorMessage = parsedFrequency.message;
 
   function getFrequencyUpdate() {
     if (ruleText === initialRuleText && habit?.frequency) {
@@ -60,17 +167,11 @@ export default function AddEditHabitModal({ onClose, onSave, habit, isTask }: Ad
       return habit.frequency;
     }
 
-    const parsedResult = convertHumanReadableFrequencyToMachineReadable({
-      text: ruleText,
-      timezone: settings.system.timezone,
-      isRecurring: isRecurRule
-    });
-
-    if (parsedResult.result) {
+    if (parsedFrequency.result) {
       return isRecurRule
-        ? serializeRRule(parsedResult.result as RRule)
+        ? serializeRRule(parsedFrequency.result as RRule)
         : d2t({
-          dateTime: parsedResult.result as DateTime,
+          dateTime: parsedFrequency.result as DateTime,
           timezone: settings.system.timezone
         });
     } else {
@@ -100,7 +201,7 @@ export default function AddEditHabitModal({ onClose, onSave, habit, isTask }: Ad
           onClose()
         }
       }} modal={false}>
-        <DialogContent> {/* DialogContent from shadcn/ui is typically z-50, ModalOverlay is z-40 */}
+        <DialogContent className="sm:max-w-[580px] max-h-[90vh] overflow-y-auto"> {/* DialogContent from shadcn/ui is typically z-50, ModalOverlay is z-40 */}
           <DialogHeader>
             <DialogTitle>
               {habit
@@ -143,76 +244,80 @@ export default function AddEditHabitModal({ onClose, onSave, habit, isTask }: Ad
                   className="col-span-3"
                 />
               </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="recurrence" className="text-right">
+              <div className="grid grid-cols-4 items-start gap-4">
+                <Label htmlFor="recurrence" className="text-right pt-2">
                   {t('whenLabel')}
                 </Label>
-                {/* date input (task) */}
-                <div className="col-span-3 space-y-2">
-                  <div className="flex gap-2">
-                    <Input
-                      id="recurrence"
-                      value={ruleText}
-                      onChange={(e) => setRuleText(e.target.value)}
-                      required
-                    />
-                    {isTask && (
-                      <Popover open={isQuickDatesOpen} onOpenChange={setIsQuickDatesOpen}>
-                        <PopoverTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                          >
-                            <Zap className="h-4 w-4" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="p-3 w-[280px] max-h-[40vh] overflow-y-auto" align="start">
-                          <div className="space-y-1">
-                            <div className="grid grid-cols-2 gap-2">
-                              {QUICK_DATES.map((date) => (
-                                <Button
-                                  key={date.value}
-                                  variant="outline"
-                                  className="justify-start h-9 px-3 hover:bg-primary hover:text-primary-foreground transition-colors"
-                                  onClick={() => {
-                                    setRuleText(date.value);
-                                    setIsQuickDatesOpen(false);
-                                  }}
-                                >
-                                  {date.label}
-                                </Button>
-                              ))}
-                            </div>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
+                {isRecurRule ? (
+                  <div className="col-span-3 space-y-2">
+                    <RecurrenceBuilder value={ruleText} onChange={setRuleText} />
+                    {errorMessage && (
+                      <p className="text-destructive text-xs mt-1">
+                        {tFreq(mapFrequencyErrorKey(errorMessage))}
+                      </p>
                     )}
                   </div>
-                </div>
-                {/* rrule input (habit) */}
-                <div className="col-start-2 col-span-3 text-sm">
-                  {(() => {
-                    let displayText = '';
-                    const { result, message } = convertHumanReadableFrequencyToMachineReadable({ text: ruleText, timezone: settings.system.timezone, isRecurring: isRecurRule });
-                    if (message !== errorMessage) { // Only update if it changed to avoid re-renders
-                      setErrorMessage(message);
-                    }
-                    displayText = convertMachineReadableFrequencyToHumanReadable({ frequency: result, isRecurRule, timezone: settings.system.timezone })
-
-                    return (
-                      <>
-                        <span className={errorMessage ? 'text-destructive' : 'text-muted-foreground'}>
-                          {displayText}
+                ) : (
+                  <>
+                    {/* date input (task) */}
+                    <div className="col-span-3 space-y-2">
+                      <div className="flex gap-2">
+                        <Input
+                          id="recurrence"
+                          value={ruleText}
+                          onChange={(e) => setRuleText(e.target.value)}
+                          required
+                        />
+                        <Popover open={isQuickDatesOpen} onOpenChange={setIsQuickDatesOpen}>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                            >
+                              <Zap className="h-4 w-4" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="p-3 w-[280px] max-h-[40vh] overflow-y-auto" align="start">
+                            <div className="space-y-1">
+                              <div className="grid grid-cols-2 gap-2">
+                                {QUICK_DUE_OPTIONS.map((date) => (
+                                  <Button
+                                    key={date.value}
+                                    type="button"
+                                    variant="outline"
+                                    className="justify-start h-9 px-3 hover:bg-primary hover:text-primary-foreground transition-colors"
+                                    onClick={() => {
+                                      setRuleText(date.value);
+                                      setIsQuickDatesOpen(false);
+                                    }}
+                                  >
+                                    {tFreq(date.labelKey)}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                    </div>
+                    <div className="col-start-2 col-span-3 text-sm">
+                      {parsedFrequency.result && !errorMessage && (
+                        <span className="text-muted-foreground">
+                          {(parsedFrequency.result as DateTime)
+                            .setLocale(getLuxonLocale(locale))
+                            .toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY)}
                         </span>
-                        {errorMessage && (
-                          <p className="text-destructive text-xs mt-1">{errorMessage}</p>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
+                      )}
+                      {errorMessage && (
+                        <p className="text-destructive text-xs mt-1">
+                          {tFreq(mapFrequencyErrorKey(errorMessage))}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
                 <div className="flex items-center gap-2 justify-end">

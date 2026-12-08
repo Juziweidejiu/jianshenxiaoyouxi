@@ -4,6 +4,7 @@ import { DateTime, DateTimeFormatOptions } from "luxon"
 import { datetime, RRule } from 'rrule'
 import { Freq, Habit, CoinTransaction, Permission, ParsedFrequencyResult, ParsedResultType, User, Settings, HabitsData, CoinsData, WishlistData, UserData, PublicUserData } from '@/lib/types'
 import { DUE_MAP, INITIAL_DUE, RECURRENCE_RULE_MAP } from "./constants"
+import { formatRRuleLocalized, getLuxonLocale } from "./i18n/locale-format"
 import * as chrono from 'chrono-node'
 import _ from "lodash"
 import { v4 as uuidv4 } from 'uuid'
@@ -50,7 +51,8 @@ export function d2t({ dateTime, timezone = 'utc' }: { dateTime: DateTime, timezo
 }
 
 // convert datetime object to string, mostly for display
-export function d2s({ dateTime, format, timezone }: { dateTime: DateTime, format?: string | DateTimeFormatOptions, timezone: string }) {
+export function d2s({ dateTime, format, timezone, locale }: { dateTime: DateTime, format?: string | DateTimeFormatOptions, timezone: string, locale?: string }) {
+  if (locale) dateTime = dateTime.setLocale(getLuxonLocale(locale));
   if (format) {
     if (typeof format === 'string') {
       return dateTime.setZone(timezone).toFormat(format);
@@ -62,8 +64,8 @@ export function d2s({ dateTime, format, timezone }: { dateTime: DateTime, format
 }
 
 // convert datetime object to date string, mostly for display
-export function d2sDate({ dateTime }: { dateTime: DateTime }) {
-  return dateTime.toLocaleString(DateTime.DATE_MED);
+export function d2sDate({ dateTime, locale }: { dateTime: DateTime, locale?: string }) {
+  return (locale ? dateTime.setLocale(getLuxonLocale(locale)) : dateTime).toLocaleString(DateTime.DATE_MED);
 }
 
 // convert datetime object to epoch milliseconds string, mostly for storage write
@@ -271,21 +273,23 @@ export function serializeRRule(rrule: RRule | null): string {
 export function convertMachineReadableFrequencyToHumanReadable({
   frequency,
   isRecurRule,
-  timezone
+  timezone,
+  locale
 }: {
   frequency: ParsedResultType,
   isRecurRule: boolean,
-  timezone: string
+  timezone: string,
+  locale?: string
 }): string {
   if (isRecurRule) {
     if (!frequency) {
       return 'invalid'; // Handle null/undefined for recurring rules
     }
     if (frequency instanceof RRule) {
-      return frequency.toText();
+      return locale ? formatRRuleLocalized(frequency.toString(), locale) : frequency.toText();
     } else if (typeof frequency === "string") {
       const parsedResult = deserializeRRule(frequency);
-      return parsedResult?.toText() || 'invalid';
+      return parsedResult ? (locale ? formatRRuleLocalized(frequency, locale) : parsedResult.toText() || 'invalid') : 'invalid';
     } else {
       return 'invalid';
     }
@@ -299,13 +303,15 @@ export function convertMachineReadableFrequencyToHumanReadable({
       return d2s({
         dateTime: t2d({ timestamp: frequency, timezone: timezone }),
         timezone: timezone,
-        format: DateTime.DATE_MED_WITH_WEEKDAY
+        format: DateTime.DATE_MED_WITH_WEEKDAY,
+        locale
       });
     } else if (frequency instanceof DateTime) {
       return d2s({
         dateTime: frequency,
         timezone: timezone,
-        format: DateTime.DATE_MED_WITH_WEEKDAY
+        format: DateTime.DATE_MED_WITH_WEEKDAY,
+        locale
       });
     } else {
       return 'invalid';

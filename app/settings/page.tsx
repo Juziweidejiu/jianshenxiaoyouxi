@@ -211,8 +211,8 @@ export default function SettingsPage() {
                 id="language-select"
                 value={settings.system.language}
                 disabled={serverSettings.isDemo}
-                onChange={(e) => {
-                  updateSettings({
+                onChange={async (e) => {
+                  await updateSettings({
                     ...settings,
                     system: { ...settings.system, language: e.target.value }
                   });
@@ -221,6 +221,7 @@ export default function SettingsPage() {
                     description: t('languageChangedDescription'),
                     variant: 'default',
                   });
+                  router.refresh();
                 }}
                 className={`w-[110px] xs:w-[200px] rounded-md border border-input bg-background px-3 py-2 ${serverSettings.isDemo ? 'cursor-not-allowed opacity-50' : ''}`}
               >

@@ -1,16 +1,43 @@
 'use client'
 
+import { useMemo } from 'react'
 import HeatMap from '@uiw/react-heat-map'
 import { Habit } from '@/lib/types'
 import { getNow, d2s, t2d } from '@/lib/utils'
 import { useAtom } from 'jotai'
 import { settingsAtom } from '@/lib/atoms'
+import { useTranslations } from 'next-intl'
 
 interface HabitHeatmapProps {
   habits: Habit[]
 }
 
 export default function HabitHeatmap({ habits }: HabitHeatmapProps) {
+  const t = useTranslations('HabitHeatmap')
+  const monthLabels = useMemo<string[]>(() => [
+    t('month1'),
+    t('month2'),
+    t('month3'),
+    t('month4'),
+    t('month5'),
+    t('month6'),
+    t('month7'),
+    t('month8'),
+    t('month9'),
+    t('month10'),
+    t('month11'),
+    t('month12'),
+  ], [t])
+  const weekLabels = useMemo<string[]>(() => [
+    t('weekSun'),
+    t('weekMon'),
+    t('weekTue'),
+    t('weekWed'),
+    t('weekThu'),
+    t('weekFri'),
+    t('weekSat'),
+  ], [t])
+
   // Aggregate all habit completions into a count per day
   const completionCounts = habits.reduce((acc: { [key: string]: number }, habit) => {
     const target = habit.targetCompletions || 1
@@ -46,12 +73,14 @@ export default function HabitHeatmap({ habits }: HabitHeatmapProps) {
 
   return (
     <div className="p-4 bg-white rounded-lg shadow">
-      <h2 className="text-lg font-semibold mb-4">Habit Completion Heatmap</h2>
+      <h2 className="text-lg font-semibold mb-4">{t('title')}</h2>
       <div className="overflow-x-auto">
         <HeatMap
           value={value}
           startDate={startDate}
           width={500}
+          monthLabels={monthLabels}
+          weekLabels={weekLabels}
           style={{ color: '#047857' }}
           panelColors={[
             '#f0fdf4',  // Very light green

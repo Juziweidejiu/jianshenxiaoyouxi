@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertTriangle } from 'lucide-react'
 import { checkStartupPermissions } from '@/lib/startup-checks'
@@ -11,6 +12,8 @@ export default async function PermissionError() {
     return null
   }
 
+  const t = await getTranslations('PermissionError')
+
   // Get error message
   const getErrorMessage = () => {
     return permissionResult.error?.message || 'Unknown permission error occurred.'
@@ -19,7 +22,7 @@ export default async function PermissionError() {
   return (
     <Alert variant="destructive" className="mb-4">
       <AlertTriangle className="h-4 w-4" />
-      <AlertTitle className="font-bold">Permission Error</AlertTitle>
+      <AlertTitle className="font-bold">{t('title')}</AlertTitle>
       <AlertDescription className="mt-2 flex flex-col">
         <div className="space-y-3">
           <span className="text-sm">
@@ -30,7 +33,7 @@ export default async function PermissionError() {
               rel="noopener noreferrer"
               className="underline hover:text-red-300"
             >
-              Troubleshooting Guide
+              {t('troubleshootingGuide')}
             </a>
           </span>
           <div>

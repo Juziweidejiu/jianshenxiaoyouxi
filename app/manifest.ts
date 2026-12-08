@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'HabitTrove',
     short_name: 'HabitTrove',
-    description: 'Gamified habit tracking application',
+    description: '通过完成习惯赚取金币、兑换心愿奖励的游戏化习惯追踪应用',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

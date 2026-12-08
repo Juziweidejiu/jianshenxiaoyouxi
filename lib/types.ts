@@ -1,6 +1,7 @@
 import { RRule } from "rrule"
 import { uuid } from "./utils"
 import { DateTime } from "luxon"
+import { getDefaultMealPrepData } from "./meal-prep-defaults"
 
 export type UserId = string
 
@@ -150,7 +151,7 @@ export const getDefaultSettings = (): Settings => ({
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     weekStartDay: 1, // Monday
     autoBackupEnabled: true, // Add this line (default to true)
-    language: 'en', // Default language
+    language: 'zh', // Default language
   },
   profile: {}
 });
@@ -166,6 +167,7 @@ export const DATA_DEFAULTS = {
   coins: getDefaultCoinsData,
   settings: getDefaultSettings,
   auth: getDefaultUsersData,
+  'meal-prep': getDefaultMealPrepData,
 } as const;
 
 // Type for all possible data types
@@ -222,4 +224,57 @@ export type ParsedResultType = DateTime<true> | RRule | string | null // null if
 export interface ParsedFrequencyResult {
   message: string | null
   result: ParsedResultType
+}
+
+export type ShoppingChannel = 'jiajiayue' | 'stall' | 'jd' | 'taobao';
+export type ShoppingCategory = 'weekly' | 'pantry';
+export type MealDayId = 'tue' | 'wed' | 'thu' | 'fri' | 'weekend';
+
+export interface ShoppingItem {
+  id: string;
+  name: string;
+  spec?: string;
+  channel: ShoppingChannel;
+  category: ShoppingCategory;
+  checked: boolean;
+  note?: string;
+}
+
+export interface MealPrepStep {
+  id: string;
+  text: string;
+  cookware?: string;
+  done: boolean;
+}
+
+export interface MealDayPlan {
+  id: MealDayId;
+  label: string;
+  weekdayNumbers: number[]; // Luxon weekday: 1=Mon..7=Sun
+  title: string;
+  menuSummary: string;
+  steps: MealPrepStep[];
+}
+
+export interface EmergencyPlanItem {
+  id: string;
+  title: string;
+  durationMinutes: number;
+  steps: string[];
+  cookware?: string;
+}
+
+export interface EmergencyPlan {
+  triggerTimeHint: string;
+  quickRecipes: EmergencyPlanItem[];
+  diningOutRules: string[];
+}
+
+export interface MealPrepData {
+  shoppingItems: ShoppingItem[];
+  shoppingCycleId: string;
+  shoppingRewardedCycleId?: string;
+  days: MealDayPlan[];
+  rewardedDates: Record<string, string>;
+  emergencyPlan: EmergencyPlan;
 }

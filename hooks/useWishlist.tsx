@@ -38,6 +38,7 @@ function handlePermissionCheck(
 export function useWishlist() {
   const t = useTranslations('useWishlist');
   const tCommon = useTranslations('Common');
+  const tTransactions = useTranslations('Transactions');
   const [user] = useAtom(currentUserAtom)
   const [wishlist, setWishlist] = useAtom(wishlistAtom)
   const [coins, setCoins] = useAtom(coinsAtom)
@@ -85,7 +86,7 @@ export function useWishlist() {
 
       const data = await removeCoins({
         amount: item.coinCost,
-        description: `Redeemed reward: ${item.name}`,
+        description: tTransactions('redeemedReward', { name: item.name }),
         type: 'WISH_REDEMPTION',
         relatedItemId: item.id
       })

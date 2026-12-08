@@ -7,7 +7,8 @@ import CompletionCountBadge from '@/components/CompletionCountBadge'
 import { Circle, CircleCheck } from 'lucide-react'
 import { d2s, getNow, isHabitDue, getISODate, getCompletionsForDate } from '@/lib/utils'
 import { useAtom } from 'jotai'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { getDateFnsLocale, getLuxonLocale } from '@/lib/i18n/locale-format'
 import { useHabits } from '@/hooks/useHabits'
 import { habitsAtom, settingsAtom, completedHabitsMapAtom, hasTasksAtom } from '@/lib/atoms'
 import { DateTime } from 'luxon'
@@ -16,6 +17,9 @@ import { Habit } from '@/lib/types'
 
 export default function HabitCalendar() {
   const t = useTranslations('HabitCalendar')
+  const locale = useLocale()
+  const dateFnsLocale = getDateFnsLocale(locale)
+  const luxonLocale = getLuxonLocale(locale)
   const { completePastHabit } = useHabits()
 
   const handleCompletePastHabit = useCallback(async (habit: Habit, date: DateTime) => {
@@ -52,6 +56,7 @@ export default function HabitCalendar() {
           <CardContent>
             <Calendar
               mode="single"
+              locale={dateFnsLocale}
               selected={selectedDateTime.toJSDate()}
               onSelect={(e) => e && setSelectedDateTime(DateTime.fromJSDate(e))}
               weekStartsOn={settings.system.weekStartDay}
@@ -74,7 +79,7 @@ export default function HabitCalendar() {
           <CardHeader>
             <CardTitle>
               {selectedDateTime ? (
-                <>{d2s({ dateTime: selectedDateTime, timezone: settings.system.timezone, format: DateTime.DATE_MED_WITH_WEEKDAY })}</>
+                <>{d2s({ dateTime: selectedDateTime.setLocale(luxonLocale), timezone: settings.system.timezone, format: DateTime.DATE_MED_WITH_WEEKDAY })}</>
               ) : (
                 t('selectDatePrompt')
               )}

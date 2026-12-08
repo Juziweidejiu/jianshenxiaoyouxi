@@ -20,15 +20,17 @@ export const DUE_MAP: { [key: string]: string } = {
 export const HabitIcon = Target
 export const TaskIcon = CheckSquare;
 export const QUICK_DATES = [
-  { label: 'Today', value: 'today' },
-  { label: 'Tomorrow', value: 'tomorrow' },
-  { label: 'Monday', value: 'this monday' },
-  { label: 'Tuesday', value: 'this tuesday' },
-  { label: 'Wednesday', value: 'this wednesday' },
-  { label: 'Thursday', value: 'this thursday' },
-  { label: 'Friday', value: 'this friday' },
-  { label: 'Saturday', value: 'this saturday' },
-  { label: 'Sunday', value: 'this sunday' },
+  { labelKey: 'today', value: 'today' },
+  { labelKey: 'tomorrow', value: 'tomorrow' },
+  { labelKey: 'monday', value: 'this monday' },
+  { labelKey: 'tuesday', value: 'this tuesday' },
+  { labelKey: 'wednesday', value: 'this wednesday' },
+  { labelKey: 'thursday', value: 'this thursday' },
+  { labelKey: 'friday', value: 'this friday' },
+  { labelKey: 'saturday', value: 'this saturday' },
+  { labelKey: 'sunday', value: 'this sunday' },
 ] as const
+
+export const QUICK_DUE_OPTIONS = QUICK_DATES
 
 export const MAX_COIN_LIMIT = 9999

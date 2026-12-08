@@ -1,7 +1,9 @@
 import { Habit, User } from '@/lib/types'
 import { useAtom } from 'jotai'
 import { settingsAtom, pomodoroAtom, browserSettingsAtom, usersAtom, currentUserAtom } from '@/lib/atoms'
-import { getCompletionsForToday, isTaskOverdue, convertMachineReadableFrequencyToHumanReadable } from '@/lib/utils'
+import { getCompletionsForToday, isTaskOverdue, t2d } from '@/lib/utils'
+import { formatRRuleLocalized, getLuxonLocale } from '@/lib/i18n/locale-format'
+import { DateTime } from 'luxon'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Coins, Edit, Check, Undo2, MoreVertical, Pin } from 'lucide-react'
@@ -12,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useEffect, useState } from 'react'
 import { useHabits } from '@/hooks/useHabits'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { hasPermission } from '@/lib/utils'
 import { HabitContextMenuItems } from './HabitContextMenuItems'
@@ -53,6 +55,7 @@ export default function HabitItem({ habit, onEdit, onDelete }: HabitItemProps) {
   const isCompletedToday = completionsToday >= target
   const [isHighlighted, setIsHighlighted] = useState(false)
   const t = useTranslations('HabitItem');
+  const locale = useLocale()
   const [usersData] = useAtom(usersAtom)
   const [currentUser] = useAtom(currentUserAtom)
   const canWrite = hasPermission(currentUser, 'habit', 'write')
@@ -126,11 +129,15 @@ export default function HabitItem({ habit, onEdit, onDelete }: HabitItemProps) {
         <div className="mt-auto">
           <p className={`text-sm ${habit.archived ? 'text-gray-400 dark:text-gray-500' : 'text-gray-500'}`}>
             {t('whenLabel', {
-              frequency: convertMachineReadableFrequencyToHumanReadable({
-                frequency: habit.frequency,
-                isRecurRule,
-                timezone: settings.system.timezone
-              })
+              frequency:
+                isRecurRule && !habit.isTask
+                  ? formatRRuleLocalized(habit.frequency, locale)
+                  : (() => {
+                      const dueDate = t2d({ timestamp: habit.frequency, timezone: settings.system.timezone })
+                      return dueDate.isValid
+                        ? dueDate.setLocale(getLuxonLocale(locale)).toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY)
+                        : habit.frequency
+                    })()
             })}
           </p>
           <div className="flex items-center mt-2">
